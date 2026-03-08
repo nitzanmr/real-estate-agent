@@ -1,7 +1,8 @@
-"""Vision client — routes image analysis calls through the AI Gateway.
+"""Vision client — calls GitHub Models vision API directly.
 
-The gateway handles model selection and GitHub token management.
-model=vision maps to gpt-4o-mini on GitHub Models API.
+Requires GITHUB_TOKEN with models:read scope.
+Model is set via VISION_MODEL env var (default: gpt-4o-mini).
+Sends images as image_url content blocks — no subprocess needed.
 
 Usage:
     from utils.github_vision_client import call_github_vision
@@ -16,16 +17,25 @@ import openai
 
 logger = logging.getLogger(__name__)
 
-_GATEWAY_URL = os.environ.get("AI_GATEWAY_URL", "http://host.containers.internal:9000")
+_GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "")
+_VISION_MODEL = os.environ.get("VISION_MODEL", "gpt-4o-mini")
 
-_client = openai.AsyncOpenAI(base_url=f"{_GATEWAY_URL}/v1", api_key="local")
+_client = openai.AsyncOpenAI(
+    base_url="https://models.inference.ai.azure.com",
+    api_key=_GITHUB_TOKEN or "placeholder",
+)
 
 
 async def call_github_vision(
     prompt: str,
     images: list[str] | None = None,
-    model: str = "vision",
+    model: str = _VISION_MODEL,
 ) -> str:
+    if not _GITHUB_TOKEN:
+        raise RuntimeError(
+            "GITHUB_TOKEN is not set. Set it in .env with a PAT that has models:read scope."
+        )
+
     content: list[dict] = [
         {"type": "image_url", "image_url": {"url": url}}
         for url in (images or [])[:10]
@@ -33,7 +43,8 @@ async def call_github_vision(
     content.append({"type": "text", "text": prompt})
 
     logger.debug(
-        "Calling gateway vision: images=%d, prompt_len=%d",
+        "Calling GitHub Models vision: model=%s, images=%d, prompt_len=%d",
+        model,
         len(images or []),
         len(prompt),
     )

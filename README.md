@@ -5,9 +5,9 @@ An automated agent that scrapes Israeli real estate listings from **Yad2** and *
 ## How It Works
 
 ```
-Yad2 / Madlan → Playwright (browser) → Deduplicate → Text pre-filter (LLM)
-→ Photo gallery fetch → Photo classification (Gemini) → Vision analysis (Gemini)
-→ Score synthesis (LLM) → Telegram notification (if score ≥ threshold)
+Yad2 / Madlan → Playwright (browser) → Deduplicate → Text pre-filter (Claude / Copilot)
+→ Photo gallery fetch → Photo classification (GitHub Vision) → Vision analysis (GitHub Vision)
+→ Score synthesis (Claude / Copilot) → Telegram notification (if score ≥ threshold)
 ```
 
 The agent runs on a configurable schedule (default: every 60 minutes) and never re-sends a listing it has already processed.
@@ -20,7 +20,6 @@ The agent runs on a configurable schedule (default: every 60 minutes) and never 
 |---|---|---|
 | **Podman Desktop** | Runs the 3-container pod | [podman-desktop.io](https://podman-desktop.io) |
 | **Node.js 20+** | For Claude Code or Copilot CLI (installed inside container) | [nodejs.org](https://nodejs.org) |
-| **Gemini CLI** | AI vision via Google Gemini | `npm install -g @google/gemini-cli` |
 | **Python 3.11+** | Only if running locally without containers | [python.org](https://python.org) |
 
 ---
@@ -42,36 +41,37 @@ cp .env.example .env
 
 Edit `.env` and fill in your values (see [Environment Variables](#environment-variables) below).
 
-### 3. Authenticate AI services (one-time setup)
+### 3. Choose and authenticate your LLM backend
 
-**Gemini** (required — used for photo analysis):
-```bash
-gemini auth
-```
-This saves credentials to `~/.gemini`. The container mounts this directory automatically.
+Pick one of the two backend options (see [LLM Backend Options](#llm-backend-options)):
 
-**Claude Code** (if using `LLM_BACKEND=claude`):
+**Option A — Claude Code (default):**
 ```bash
+# One-time auth — saves credentials to ~/.claude
 npx @anthropic-ai/claude-code auth
 ```
-This saves OAuth credentials to `~/.claude`. The container mounts this directory automatically.
-Alternatively, set `ANTHROPIC_API_KEY` in `.env` to use API key auth instead of OAuth.
+Or skip the CLI and set `ANTHROPIC_API_KEY` in `.env`.
 
-**GitHub Copilot** (if using `LLM_BACKEND=copilot`):
-See [GitHub Copilot Setup](#github-copilot-setup) below.
+**Option B — GitHub Copilot:**
+Set `LLM_BACKEND=copilot` and `GITHUB_TOKEN=<your PAT>` in `.env`.
 
-### 4. Configure your searches
+### 4. Set up photo analysis (GitHub Models vision)
+
+Photo classification and renovation analysis use GitHub Models vision API (`gpt-4o-mini` by default).
+This requires a `GITHUB_TOKEN` PAT with `models:read` scope — even when using the Claude backend for text.
+
+### 5. Configure your searches
 
 Edit `config.yaml` to set up your search profiles — cities, price range, room count, etc.
 See [Config File Reference](#config-file-reference) for all options.
 
-### 5. Set up Telegram
+### 6. Set up Telegram
 
 Create a Telegram bot via [@BotFather](https://t.me/BotFather), add it to your chat/group, and fill in `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `.env`.
 
 > Group chat IDs are **negative** numbers, e.g. `-5247985844`. Get yours by adding [@userinfobot](https://t.me/userinfobot) to your group.
 
-### 6. Build and run
+### 7. Build and run
 
 **macOS / Linux:**
 ```bash
@@ -83,7 +83,7 @@ bash scripts/run.sh
 .\scripts\run.ps1
 ```
 
-### 7. View logs
+### 8. View logs
 
 ```bash
 podman logs -f real-estate-agent-pod-agent
@@ -93,66 +93,62 @@ podman logs -f real-estate-agent-pod-agent
 
 ## LLM Backend Options
 
-The agent supports two interchangeable backends for text tasks (pre-filtering listings and scoring). Set `LLM_BACKEND` in your `.env`.
+Set `LLM_BACKEND` in your `.env` to choose how text tasks (pre-filtering and scoring) are handled.
 
 ### Option A: Claude Code (default, recommended)
 
 Uses the `claude` CLI (`@anthropic-ai/claude-code`) running inside the container.
-The container mounts `~/.claude` from your host so no re-authentication is needed.
 
 ```env
 LLM_BACKEND=claude
 ```
 
-**Requirements:**
-- Run `npx @anthropic-ai/claude-code auth` on your host once, OR
-- Set `ANTHROPIC_API_KEY` in `.env` (API key auth, no OAuth needed)
+**Authentication — two options:**
 
-**Model used:** `claude-sonnet-4-6` (hardcoded in `utils/claude_cli_client.py`)
+1. **OAuth (no API key needed):** Run `npx @anthropic-ai/claude-code auth` on your host once. The container mounts `~/.claude` automatically.
+2. **API key:** Set `ANTHROPIC_API_KEY=sk-ant-...` in `.env`.
+
+**Model used:** `claude-sonnet-4-6`
 
 ---
 
 ### Option B: GitHub Copilot
 
-Uses the GitHub Copilot CLI (`@github/copilot-linux-x64`) and the **GitHub Models** API. No Anthropic API key needed.
+Uses the GitHub Copilot CLI (`@github/copilot-linux-x64`) and the GitHub Models API. No Anthropic API key needed.
 
 ```env
 LLM_BACKEND=copilot
 GITHUB_TOKEN=ghp_your_token_here
-COPILOT_MODEL=claude-haiku-4.5
+COPILOT_MODEL=gpt-4o
 ```
 
-#### GitHub Copilot Setup
-
-1. Create a Personal Access Token (PAT) at [github.com/settings/tokens](https://github.com/settings/tokens) with the `models:read` scope.
-2. Set `GITHUB_TOKEN` in your `.env`.
+**Getting a GitHub token:**
+1. Go to [github.com/settings/tokens](https://github.com/settings/tokens)
+2. Create a Personal Access Token (PAT) with the `models:read` scope
+3. Set it as `GITHUB_TOKEN` in your `.env`
 
 **macOS — auto-extraction from Keychain:**
-If `GITHUB_TOKEN` is not set in `.env`, `run.sh` tries to extract it automatically from the macOS Keychain using the `security` command (looks for the `copilot-cli` or `api.github.com` service entry).
-To store your token in Keychain once:
+`run.sh` will try to extract `GITHUB_TOKEN` automatically from the macOS Keychain if it's not set in `.env`. To store your token there once:
 ```bash
 security add-internet-password -s api.github.com -a your@email.com -w "ghp_yourtoken"
 ```
 
 **Windows — Credential Manager:**
-`run.ps1` tries to extract the token from Windows Credential Manager using the `CredentialManager` PowerShell module:
+`run.ps1` will try to extract from Windows Credential Manager (requires `CredentialManager` module):
 ```powershell
-# Install the module once
 Install-Module CredentialManager -Scope CurrentUser
-
-# Store your token
 New-StoredCredential -Target "api.github.com" -UserName "your@email.com" -Password "ghp_yourtoken" -Persist LocalMachine
 ```
 Or simply set `GITHUB_TOKEN` directly in `.env` — that always works on both platforms.
 
-**Available Copilot models:**
+**Available models for Copilot:**
 
-| Model | Speed | Notes |
-|---|---|---|
-| `claude-haiku-4.5` | Fastest | Default for Copilot backend |
-| `gpt-4o` | Fast | OpenAI flagship |
-| `gpt-4o-mini` | Fastest/cheapest | Good for pre-filtering |
-| `o1-mini` | Slow | Better reasoning |
+| Model | Notes |
+|---|---|
+| `gpt-4o` | Default — fast and capable |
+| `gpt-4o-mini` | Faster/cheaper |
+| `claude-haiku-4.5` | Claude via GitHub Models |
+| `o1-mini` | Better reasoning, slower |
 
 ---
 
@@ -164,10 +160,11 @@ Copy `.env.example` to `.env` and set these:
 |---|---|---|
 | `TELEGRAM_BOT_TOKEN` | Yes | Bot token from @BotFather |
 | `TELEGRAM_CHAT_ID` | Yes | Chat/group ID where notifications are sent |
-| `ANTHROPIC_API_KEY` | If using `claude` backend with API key | Anthropic API key (alternative to OAuth via `claude auth`) |
 | `LLM_BACKEND` | No | `claude` (default) or `copilot` |
-| `GITHUB_TOKEN` | If `LLM_BACKEND=copilot` | GitHub PAT with `models:read` scope |
-| `COPILOT_MODEL` | No | Model for Copilot backend (default: `gpt-4o`) |
+| `ANTHROPIC_API_KEY` | If using `claude` backend with API key auth | Anthropic API key |
+| `GITHUB_TOKEN` | Yes (photo analysis always uses GitHub Models) | GitHub PAT with `models:read` scope |
+| `COPILOT_MODEL` | No | Model for Copilot text backend (default: `gpt-4o`) |
+| `VISION_MODEL` | No | GitHub Models vision model for photo analysis (default: `gpt-4o-mini`) |
 | `GEMINI_MCP_URL` | No | URL of the Gemini MCP sidecar (default: `http://localhost:3000`) |
 | `YAD2_CITY_IDS` | No | Override Yad2 city ID mappings (see `.env.example`) |
 
@@ -175,7 +172,7 @@ Copy `.env.example` to `.env` and set these:
 
 ## Config File Reference
 
-`config.yaml` controls all search preferences and scoring behaviour. No restart needed — changes take effect on the next run.
+`config.yaml` controls all search preferences and scoring behaviour.
 
 ### `searches` — Search profiles
 
@@ -197,13 +194,13 @@ searches:
     max_new_per_run: 25          # Max new listings to process per run for this profile
 ```
 
-**Multiple profiles** are supported — add as many `- name:` blocks as you want. Each profile runs independently.
+Multiple profiles are supported — add as many `- name:` blocks as you want.
 
 ---
 
 ### `scoring` — AI scoring settings
 
-Controls how listings are ranked on a scale of 0–10.
+Controls how listings are ranked on a 0–10 scale.
 
 ```yaml
 scoring:
@@ -219,13 +216,13 @@ scoring:
     mamad: 0.05           # Has a safe room (ממ"ד)
 ```
 
-Weights should sum to 1.0. The score is a weighted average where each category is rated 0–10 by Gemini + Claude.
+Weights should sum to 1.0.
 
 ---
 
 ### `proximity_locations` — Commute scoring
 
-Provide addresses you commute to. The agent estimates drive time from each listing and factors it into scoring.
+Provide addresses you commute to. The agent estimates drive time from each listing and factors it into the score.
 
 ```yaml
 proximity_locations:
@@ -245,8 +242,6 @@ telegram:
   chat_id: "${TELEGRAM_CHAT_ID}"       # Reads from .env automatically
 ```
 
-These reference environment variables — keep the `${}` syntax and set the values in `.env`.
-
 ---
 
 ### `scheduler` — Run frequency
@@ -261,6 +256,9 @@ scheduler:
 ## Useful Commands
 
 ```bash
+# Build images
+bash scripts/build.sh
+
 # Start pod
 bash scripts/run.sh          # macOS / Linux
 .\scripts\run.ps1            # Windows
@@ -281,7 +279,7 @@ Remove-Item data\listings.db # Windows
 # Start Podman machine if you get "connection refused"
 podman machine start
 
-# Install as a systemd service (Linux only — auto-starts on login)
+# Install as a systemd service (Linux — auto-starts on login)
 bash scripts/install-systemd.sh
 ```
 
@@ -289,49 +287,47 @@ bash scripts/install-systemd.sh
 
 ## Running Locally (without containers)
 
-If you prefer to run without Podman you need two external services running on your host:
+You need two sidecar services running on your host:
 
-1. **Playwright MCP sidecar** — handles browser automation:
+1. **Playwright MCP** — handles browser automation:
    ```bash
    npx @playwright/mcp --port 8931 --browser chromium --headless
    ```
 
-2. **Gemini CLI MCP sidecar** — handles vision calls:
+2. **Gemini CLI MCP** — available for Gemini-based calls:
    ```bash
    gemini mcp --port 3000
    ```
 
-Then install Python dependencies and run:
+Then:
 ```bash
 pip install -r requirements.txt
 cp .env.example .env   # fill in your values
 python main.py
 ```
 
-Make sure `GEMINI_MCP_URL=http://localhost:3000` and `PLAYWRIGHT_MCP_URL=http://localhost:8931` are set in your `.env`.
-
 ---
 
 ## Architecture
 
 ```
-┌─────────────────── Podman Pod ───────────────────────────────┐
-│                                                               │
-│  ┌──────────────────────────────────────────────────────┐    │
-│  │  agent container                                      │    │
-│  │  • main.py (scheduler)                               │    │
-│  │  • scraper/ → Playwright MCP → :8931                 │    │
-│  │  • vision/ → Gemini CLI (subprocess)                 │    │
-│  │  • analysis/ → Claude CLI or Copilot CLI             │    │
-│  │  • notifications/ → Telegram Bot API                 │    │
-│  │  • cache/db.py → SQLite (./data/listings.db)         │    │
-│  └──────────────────────────────────────────────────────┘    │
-│                                                               │
-│  ┌─────────────────────┐  ┌───────────────────────────────┐  │
-│  │  gemini-cli :3100   │  │  playwright-mcp :8931         │  │
-│  │  Gemini CLI MCP     │  │  Chromium browser (headless)  │  │
-│  └─────────────────────┘  └───────────────────────────────┘  │
-└───────────────────────────────────────────────────────────────┘
+┌─────────────────── Podman Pod ────────────────────────────────┐
+│                                                                │
+│  ┌───────────────────────────────────────────────────────┐    │
+│  │  agent container                                       │    │
+│  │  • main.py (scheduler)                                │    │
+│  │  • scraper/ → Playwright MCP → :8931                  │    │
+│  │  • vision/ → GitHub Models vision API (GITHUB_TOKEN)  │    │
+│  │  • analysis/ → Claude Code CLI or Copilot CLI         │    │
+│  │  • notifications/ → Telegram Bot API                  │    │
+│  │  • cache/db.py → SQLite (./data/listings.db)          │    │
+│  └───────────────────────────────────────────────────────┘    │
+│                                                                │
+│  ┌─────────────────────┐  ┌───────────────────────────────┐   │
+│  │  gemini-cli :3100   │  │  playwright-mcp :8931         │   │
+│  │  Gemini CLI MCP     │  │  Chromium browser (headless)  │   │
+│  └─────────────────────┘  └───────────────────────────────┘   │
+└────────────────────────────────────────────────────────────────┘
 
 Host volume mounts:
   ~/.claude  →  /root/.claude   (Claude Code OAuth)
@@ -347,10 +343,10 @@ Host volume mounts:
 | Symptom | Cause | Fix |
 |---|---|---|
 | `connection refused` on pod start | Podman machine not running | `podman machine start` |
-| All listings score ~6.3 | Gemini failing silently | Check logs for `ERROR vision.classifier` |
+| Photo analysis fails / all scores ~6.3 | `GITHUB_TOKEN` missing or no `models:read` scope | Check `GITHUB_TOKEN` in `.env` |
 | Telegram `Chat not found` | Group ID missing minus sign | Group IDs are negative: `-5247985844` |
-| `claude CLI not found` | Claude Code not installed | Run `npx @anthropic-ai/claude-code auth` on host |
+| `claude CLI not found` | Claude Code not installed | Run `npx @anthropic-ai/claude-code auth` on host first |
 | `Copilot CLI not found` | Token auth failed | Check `GITHUB_TOKEN` in `.env` |
-| Gemini CLI hangs | `~/.gemini` mount is read-only | Ensure `pod.yaml` gemini-auth mount has no `readOnly: true` |
-| No listings scraped | Possible Cloudflare block on Yad2 | The agent waits 8s and retries; persistent blocks are rate-limit related |
-| Scheduler misses runs | Mac sleep / Podman VM suspended | Normal — scheduler catches up on the next run |
+| Gemini CLI hangs | `~/.gemini` mount is read-only | Remove `readOnly: true` from gemini-auth mount in `pod.yaml` |
+| No listings scraped | Possible Cloudflare block on Yad2 | Agent waits 8s and retries; persistent blocks are rate-limit related |
+| Scheduler misses runs | Mac sleep / Podman VM suspended | Normal — scheduler catches up on next run |
