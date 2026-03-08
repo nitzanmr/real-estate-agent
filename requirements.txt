@@ -1,0 +1,12 @@
+# playwright Python library removed — browser automation via Playwright MCP sidecar
+anthropic
+openai  # GitHub Copilot / GitHub Models backend
+python-telegram-bot
+apscheduler
+pyyaml
+python-dotenv
+aiohttp
+aiofiles
+geopy
+httpx[http2]
+httpx-sse

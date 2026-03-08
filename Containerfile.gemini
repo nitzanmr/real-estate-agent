@@ -1,0 +1,9 @@
+FROM node:20-slim
+
+RUN npm install -g @google/gemini-cli
+
+# Expose MCP server port inside the pod
+EXPOSE 3100
+
+# Start Gemini CLI as an MCP server on port 3100
+CMD ["gemini", "mcp", "--port", "3100"]

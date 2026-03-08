@@ -1,0 +1,25 @@
+FROM node:20-slim
+
+# System deps needed by Chromium in a headless container
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+# Install the MCP server; let it bring its own playwright peer dep
+RUN npm install -g @playwright/mcp
+
+# Install Chromium using the exact playwright-core bundled inside @playwright/mcp
+# (avoids version mismatch with a separately installed playwright)
+RUN node /usr/local/lib/node_modules/@playwright/mcp/node_modules/playwright-core/cli.js \
+      install --with-deps chromium
+
+EXPOSE 8931
+
+CMD ["npx", "@playwright/mcp", \
+     "--port", "8931", \
+     "--host", "0.0.0.0", \
+     "--browser", "chromium", \
+     "--headless", \
+     "--no-sandbox", \
+     "--isolated", \
+     "--user-agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"]

@@ -1,0 +1,120 @@
+searches:
+  - name: "יציץ"
+    city: יציץ
+    type: rent
+    price_min: 100
+    price_max: 6000
+    rooms_min: 3
+    rooms_max: 5
+    min_garden_sqm: 30
+
+  - name: "מזכרת בתיה"
+    city: מזכרת בתיה
+    type: rent
+    price_min: 100
+    price_max: 6000
+    rooms_min: 3
+    rooms_max: 5
+    min_garden_sqm: 30
+
+  - name: "ישרש"
+    city: ישרש
+    type: rent
+    price_min: 100
+    price_max: 6000
+    rooms_min: 3
+    rooms_max: 5
+    min_garden_sqm: 30
+
+  - name: "גני הדר"
+    city: גני הדר
+    type: rent
+    price_min: 100
+    price_max: 6000
+    rooms_min: 3
+    rooms_max: 5
+    min_garden_sqm: 30
+
+  - name: "זייתן"
+    city: זייתן
+    type: rent
+    price_min: 100
+    price_max: 6000
+    rooms_min: 3
+    rooms_max: 5
+    min_garden_sqm: 30
+
+  - name: "גבעת ברנר"
+    city: גבעת ברנר
+    type: rent
+    price_min: 100
+    price_max: 6000
+    rooms_min: 3
+    rooms_max: 5
+    min_garden_sqm: 30
+
+  - name: "הרצליה - קנייה"
+    city: הרצליה
+    type: buy
+    price_min: 3000000
+    price_max: 5000000
+    rooms_min: 4
+    rooms_max: 10
+    size_min: 100
+    min_garden_sqm: 1
+
+  - name: "הוד השרון - קנייה"
+    city: הוד השרון
+    type: buy
+    price_min: 3000000
+    price_max: 5000000
+    rooms_min: 4
+    rooms_max: 10
+    size_min: 100
+    min_garden_sqm: 1
+
+  - name: "כפר סבא - קנייה"
+    city: כפר סבא
+    type: buy
+    price_min: 3000000
+    price_max: 5000000
+    rooms_min: 4
+    rooms_max: 10
+    size_min: 100
+    min_garden_sqm: 1
+
+scoring:
+  threshold: 6.0
+  # Max new (unseen) listings to process per profile per run.
+  # Prevents one large city from starving other profiles.
+  max_new_per_run: 25
+  weights:
+    renovation: 0.25
+    kitchen_layout: 0.20
+    light_and_floor: 0.15
+    price_per_sqm: 0.15
+    proximity: 0.10
+    garden: 0.10
+    mamad: 0.05
+
+proximity_locations:
+  - name: "Work"
+    address: "רוטשילד 22, תל אביב"
+
+telegram:
+  bot_token: "${TELEGRAM_BOT_TOKEN}"
+  chat_id: "${TELEGRAM_CHAT_ID}"
+
+apis:
+  anthropic_api_key: "${ANTHROPIC_API_KEY}"
+  # Gemini is called via Gemini MCP Tool (Gemini CLI) — no API key needed here
+  gemini_mcp_url: "${GEMINI_MCP_URL:-http://localhost:3000}"
+  # LLM backend: "claude" (default) or "copilot" (GitHub Copilot / GitHub Models)
+  # Set LLM_BACKEND=copilot and GITHUB_TOKEN=<your PAT with models:read> to use Copilot
+  llm_backend: "${LLM_BACKEND:-claude}"
+  github_token: "${GITHUB_TOKEN}"
+  # Copilot model override (default: gpt-4o). Examples: gpt-4o-mini, o1-mini
+  copilot_model: "${COPILOT_MODEL:-gpt-4o}"
+
+scheduler:
+  interval_minutes: 60

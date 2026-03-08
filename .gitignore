@@ -1,0 +1,35 @@
+# Secrets — never commit
+.env
+
+# Runtime data
+data/
+*.db
+*.log
+
+# Python
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.eggs/
+venv/
+.venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temp files from run.sh
+/tmp/agent-manifest-*.yaml
