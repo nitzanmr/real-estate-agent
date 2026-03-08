@@ -173,6 +173,91 @@ Copy `.env.example` to `.env` and set these:
 
 ---
 
+## City Configuration
+
+### Yad2 — finding city IDs
+
+Yad2 identifies cities by a **numeric ID** in the search URL, e.g.:
+```
+https://www.yad2.co.il/realestate/rent?city=5000&rooms=3-5&price=5000-12000
+                                              ^^^^
+                                              city ID
+```
+
+**How to find the ID for any city:**
+1. Go to [yad2.co.il](https://www.yad2.co.il/realestate/rent)
+2. Type the city name in the city search box and select it
+3. Look at the browser URL bar — copy the number after `city=`
+
+**Built-in defaults** (used if `YAD2_CITY_IDS` is not set in `.env`):
+
+| City (Hebrew) | ID |
+|---|---|
+| תל אביב | 5000 |
+| רמת גן | 8600 |
+| גבעתיים | 6300 |
+| פתח תקווה | 7900 |
+| חולון | 6800 |
+| בת ים | 6200 |
+
+**Adding a new city** — add it to `YAD2_CITY_IDS` in your `.env` as a comma-separated `"Hebrew name:ID"` list:
+```env
+YAD2_CITY_IDS=תל אביב:5000,רמת גן:8600,הרצליה:6400,כפר סבא:6700
+```
+
+The Hebrew name here must **exactly match** the `city:` value you put in `config.yaml`.
+
+> If a city isn't found in the ID map, the scraper silently falls back to Tel Aviv (ID 5000).
+
+---
+
+### Madlan — city slugs
+
+Madlan uses English URL slugs (hardcoded in `scraper/madlan.py`):
+
+| City (Hebrew) | Slug used |
+|---|---|
+| תל אביב | tel-aviv |
+| רמת גן | ramat-gan |
+| גבעתיים | givatayim |
+| פתח תקווה | petah-tikva |
+| חולון | holon |
+| בת ים | bat-yam |
+| הרצליה | herzliya |
+| הוד השרון | hod-hasharon |
+| כפר סבא | kfar-saba |
+
+To add a new city for Madlan, edit `scraper/madlan.py` and add an entry to `CITY_SLUGS`:
+```python
+CITY_SLUGS: dict[str, str] = {
+    ...
+    "ראשון לציון": "rishon-lezion",   # add here
+}
+```
+
+Find the correct slug by searching for the city on [madlan.co.il](https://www.madlan.co.il) and reading the city segment from the URL.
+
+---
+
+### Connecting cities to `config.yaml`
+
+The `city:` field in each search profile must use the **Hebrew name**, matching both the Yad2 ID map and the Madlan slug map:
+
+```yaml
+searches:
+  - name: "Herzliya Buy"
+    city: הרצליה        # must match the key in YAD2_CITY_IDS and CITY_SLUGS
+    type: buy
+    price_min: 3000000
+    price_max: 5000000
+    rooms_min: 4
+    rooms_max: 6
+    size_min: 100
+    min_garden_sqm: 1
+```
+
+---
+
 ## Config File Reference
 
 `config.yaml` controls all search preferences and scoring behaviour. No restart needed — changes take effect on the next run.
